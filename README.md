@@ -10,6 +10,10 @@ BrowserCustom is a custom browser built with Electron that allows you to interce
 
 - **Standalone Browser**: Complete browser application, no extensions needed
 - **Response Injection**: Intercept and modify HTTP responses in real-time
+- **JavaScript Source Injection** ✨ **NEW**: Inject and modify JavaScript source code everywhere!
+- **Function Interception**: Replace, wrap, or intercept any function on the page
+- **Source Code Modification**: Modify JS files before they execute
+- **Dynamic Function Patching**: Monkey-patch functions at runtime
 - **Request/Response Monitoring**: Built-in network monitoring and debugging
 - **Custom Rules Engine**: Define rules for specific URLs or patterns
 - **JSON/XML Manipulation**: Modify structured responses with JSONPath
@@ -47,6 +51,251 @@ BrowserCustom is a custom browser built with Electron that allows you to interce
    - Live request/response tracking
    - Performance metrics
    - Debug information
+
+6. **JavaScript Source Injector** (`src/content/js-source-injector.js`) ✨ **NEW**
+   - Intercept JavaScript files before execution
+   - Modify function definitions in source code
+   - Monkey-patch functions at runtime
+   - Replace functions globally or locally
+   - Dynamic function interception with before/after hooks
+
+## JavaScript Source Injection (NEW)
+
+BrowserCustom now includes powerful **JavaScript source injection** capabilities that allow you to modify JavaScript code everywhere - before it's executed, at runtime, and even after page load!
+
+### What Can You Do?
+
+- ✅ **Modify JavaScript Files**: Change JS source code before it executes
+- ✅ **Replace Functions**: Replace any function with your own implementation
+- ✅ **Monkey-Patch**: Wrap functions to add logging, validation, or side effects
+- ✅ **Intercept Calls**: Add before/after hooks to any function
+- ✅ **Dynamic Patching**: Modify functions at runtime without reloading
+- ✅ **Source Code Injection**: Inject arbitrary code into any script
+
+### How It Works
+
+The JavaScript Source Injection system consists of three main components:
+
+1. **JavaScriptSourceInjector** - Intercepts script loading and modifies source code
+2. **FunctionSourceModifier** - Parses and modifies function definitions
+3. **Background JavaScript Interceptor** - Handles JS file interception at the network level
+
+### Examples
+
+#### 1. Replace a Function
+
+Replace any function on the page with your own implementation:
+
+```javascript
+// Via BrowserCustom API
+BrowserCustom.JS.replaceFunction('window.fetch', function(url, options) {
+  console.log('Custom fetch called with:', url);
+  // Your custom implementation here
+  return Promise.resolve({ json: () => Promise.resolve({ custom: true }) });
+});
+
+// Replace console.log
+BrowserCustom.JS.replaceFunction('console.log', function(...args) {
+  // Add timestamp to all logs
+  const timestamp = new Date().toISOString();
+  window.__originalConsoleLog(`[${timestamp}]`, ...args);
+});
+```
+
+#### 2. Monkey-Patch a Function
+
+Wrap a function to add behavior without replacing it completely:
+
+```javascript
+// Log all API calls
+BrowserCustom.JS.monkeyPatch('window.fetch', function(original, args) {
+  console.log('[API Call]', args[0]);
+  const startTime = performance.now();
+  
+  const result = original.apply(this, args);
+  
+  result.then(() => {
+    console.log('[API Response]', args[0], 'took', performance.now() - startTime, 'ms');
+  });
+  
+  return result;
+});
+
+// Validate function arguments
+BrowserCustom.JS.monkeyPatch('JSON.parse', function(original, args) {
+  console.log('[JSON.parse] Input length:', args[0]?.length);
+  return original.apply(this, args);
+});
+```
+
+#### 3. Intercept Function Calls
+
+Add before and after hooks to any function:
+
+```javascript
+// Intercept localStorage operations
+BrowserCustom.JS.intercept('localStorage.setItem',
+  // Before hook - can modify arguments or cancel
+  function(args) {
+    const [key, value] = args;
+    console.log('[localStorage] Setting', key, '=', value);
+    
+    // Optional: cancel the operation
+    // return { cancel: true, returnValue: undefined };
+    
+    // Optional: modify arguments
+    // return { args: [key, JSON.stringify(value)] };
+  },
+  // After hook - can modify return value
+  function(result, args) {
+    console.log('[localStorage] Successfully set', args[0]);
+    return result;
+  }
+);
+```
+
+#### 4. Modify JavaScript Source Code
+
+Modify JS files before they execute:
+
+```javascript
+// Add a modification rule
+BrowserCustom.JS.modifySource('https://example.com/app.js', {
+  type: 'replaceFunction',
+  functionName: 'calculateTotal',
+  newBody: `
+    console.log('Intercepted calculateTotal');
+    // Add your custom logic here
+    const result = price * quantity;
+    return result + (result * 0.1); // Add 10% tax
+  `
+});
+
+// Replace specific code patterns
+BrowserCustom.JS.modifySource('https://example.com/api.js', {
+  type: 'replace',
+  pattern: 'api\.example\.com',
+  value: 'api-staging.example.com',
+  flags: 'g'
+});
+
+// Insert code at the beginning of a file
+BrowserCustom.JS.modifySource('https://example.com/app.js', {
+  type: 'insert',
+  position: 'start',
+  code: `
+    console.log('Script loaded:', new Date());
+    window.__appStartTime = performance.now();
+  `
+});
+```
+
+#### 5. Inject Custom Code Anywhere
+
+Inject arbitrary JavaScript into the page:
+
+```javascript
+// Inject code in the page context
+const code = `
+  // Your custom code here
+  window.myCustomLibrary = {
+    version: '1.0.0',
+    log: function(msg) {
+      console.log('[Custom]', msg);
+    }
+  };
+`;
+
+BrowserCustom.JS.injectCode(code, 'head');
+```
+
+#### 6. List All Functions
+
+Discover available functions on the page:
+
+```javascript
+// Get all global functions
+const functions = BrowserCustom.JS.listFunctions();
+console.log('Available functions:', functions);
+
+// Output: ['fetch', 'setTimeout', 'console.log', 'localStorage.setItem', ...]
+```
+
+### Use Cases
+
+1. **API Testing**: Mock API responses without backend changes
+2. **Debugging**: Add logging to any function without code changes
+3. **Security Testing**: Intercept and validate function calls
+4. **Performance Monitoring**: Measure function execution times
+5. **Feature Flags**: Enable/disable features dynamically
+6. **A/B Testing**: Swap implementations at runtime
+7. **Legacy Code**: Override outdated functions with modern implementations
+
+### Advanced Features
+
+#### Proxy Pattern
+The system uses JavaScript Proxies to intercept function calls transparently:
+
+```javascript
+// Functions remain callable normally
+fetch('/api/data'); // Still works, but with your hooks!
+console.log('test'); // Logs with your custom timestamp
+```
+
+#### Preservation of Function Properties
+Original function properties are preserved:
+- Function name
+- Function length (arity)
+- Prototype chain
+- Static properties
+
+#### Multi-Level Interception
+You can intercept:
+- Global functions (`window.fetch`)
+- Object methods (`console.log`)
+- Prototype methods (`Array.prototype.map`)
+- Class methods
+- Arrow functions
+- Async functions
+
+### Security Considerations
+
+⚠️ **Important Notes:**
+
+1. **Page Context**: JavaScript injection runs in the page's context, so it has access to all page data
+2. **HTTPS**: Some sites with strict CSP (Content Security Policy) may block certain modifications
+3. **Performance**: Heavy interception can impact page performance
+4. **Compatibility**: Not all functions can be replaced (native browser APIs have some restrictions)
+
+### API Reference
+
+#### BrowserCustom.JS Methods
+
+| Method | Description | Example |
+|--------|-------------|---------|
+| `replaceFunction(target, implementation)` | Replace a function entirely | `replaceFunction('fetch', myFetch)` |
+| `monkeyPatch(target, wrapper)` | Wrap a function with additional logic | `monkeyPatch('fetch', logWrapper)` |
+| `intercept(target, before, after)` | Add before/after hooks | `intercept('fetch', beforeFn, afterFn)` |
+| `modifySource(url, modification)` | Modify JS file source code | `modifySource('app.js', {...})` |
+| `injectCode(code, position)` | Inject code into page | `injectCode('...', 'head')` |
+| `listFunctions(scope)` | List all available functions | `listFunctions()` |
+| `getFunction(path)` | Get a function by path | `getFunction('window.fetch')` |
+| `logCalls(target, name)` | Log all function calls | `logCalls('fetch')` |
+
+#### Modification Types
+
+| Type | Description |
+|------|-------------|
+| `replace` | Regex pattern replacement in source |
+| `replaceFunction` | Replace function body |
+| `injectBefore` | Inject code before function |
+| `injectAfter` | Inject code after function (before return) |
+| `insert` | Insert code at specific position |
+| `prepend` | Add code at start of file |
+| `append` | Add code at end of file |
+| `wrap` | Wrap entire file in custom code |
+| `removeFunction` | Remove a function completely |
+| `renameFunction` | Rename a function |
 
 ## System Requirements
 
@@ -162,26 +411,35 @@ Supports various patterns:
 
 ```
 src/
-├── main.js                 # Electron main process
+├── main.js                      # Electron main process
 ├── browser/
-│   ├── index.js           # Browser window management
-│   ├── navigation.js      # Browser controls
-│   └── webview.js         # Web content handling
+│   ├── index.js                # Browser window management
+│   ├── navigation.js           # Browser controls
+│   └── webview.js              # Web content handling
+├── content/
+│   ├── index.js                # Main content script (response injection + function interception)
+│   ├── injector.js             # Response injection logic
+│   └── js-source-injector.js   # JavaScript source injection and function modification ✨ NEW
+├── background/
+│   ├── index.js                # Background service (response + JS interception)
+│   ├── interceptor.js          # Network response interception
+│   ├── rules.js               # Rule management
+│   └── js-interceptor.js       # JavaScript file interception ✨ NEW
 ├── network/
-│   ├── interceptor.js     # Network interception
-│   ├── rules.js          # Rule processing engine
-│   └── modifier.js       # Response modification
+│   ├── interceptor.js          # Network interception
+│   ├── rules.js               # Rule processing engine
+│   └── modifier.js            # Response modification
 ├── ui/
-│   ├── index.html        # Main UI window
-│   ├── rules.html        # Rule management interface
-│   ├── monitor.html      # Network monitoring dashboard
-│   └── styles.css        # UI styling
+│   ├── index.html             # Main UI window
+│   ├── rules.html             # Rule management interface
+│   ├── monitor.html           # Network monitoring dashboard
+│   └── styles.css             # UI styling
 ├── shared/
-│   ├── utils.js          # Common utilities
-│   └── constants.js      # Application constants
+│   ├── utils.js               # Common utilities
+│   └── constants.js           # Application constants
 └── assets/
-    ├── icons/            # Application icons
-    └── templates/        # HTML templates
+    ├── icons/                 # Application icons
+    └── templates/             # HTML templates
 ```
 
 ### Building and Development

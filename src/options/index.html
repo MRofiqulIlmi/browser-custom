@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BrowserCustom - Options</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <div class="options-container">
+    <header class="options-header">
+      <div class="header-content">
+        <h1>BrowserCustom Options</h1>
+        <p>Advanced configuration for response injection</p>
+      </div>
+      <div class="version-info">
+        <span>Version 1.0.0</span>
+      </div>
+    </header>
+
+    <nav class="options-nav">
+      <button class="nav-button active" data-section="general">General</button>
+      <button class="nav-button" data-section="rules">Rules</button>
+      <button class="nav-button" data-section="advanced">Advanced</button>
+      <button class="nav-button" data-section="about">About</button>
+    </nav>
+
+    <main class="options-main">
+      <!-- General Settings -->
+      <section class="section active" id="generalSection">
+        <h2>General Settings</h2>
+        
+        <div class="setting-group">
+          <h3>Extension Behavior</h3>
+          
+          <div class="setting-item">
+            <label class="setting-label">
+              <input type="checkbox" id="autoStart" checked>
+              <div class="setting-info">
+                <strong>Auto-start on browser launch</strong>
+                <small>Automatically enable response interception when browser starts</small>
+              </div>
+            </label>
+          </div>
+
+          <div class="setting-item">
+            <label class="setting-label">
+              <input type="checkbox" id="showNotifications" checked>
+              <div class="setting-info">
+                <strong>Show notifications</strong>
+                <small>Display notifications when responses are modified</small>
+              </div>
+            </label>
+          </div>
+
+          <div class="setting-item">
+            <label class="setting-label">
+              <input type="checkbox" id="debugMode">
+              <div class="setting-info">
+                <strong>Debug mode</strong>
+                <small>Enable detailed logging in browser console</small>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div class="setting-group">
+          <h3>Monitoring</h3>
+          
+          <div class="setting-item">
+            <label class="setting-label">
+              <span>Maximum log entries</span>
+              <input type="number" id="maxLogEntries" value="1000" min="100" max="10000" step="100">
+              <small>Keep only the most recent entries in the monitor</small>
+            </label>
+          </div>
+
+          <div class="setting-item">
+            <label class="setting-label">
+              <span>Log retention (hours)</span>
+              <input type="number" id="logRetention" value="24" min="1" max="168" step="1">
+              <small>Automatically clear logs older than this period</small>
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <!-- Rules Management -->
+      <section class="section" id="rulesSection">
+        <h2>Rules Management</h2>
+        
+        <div class="section-actions">
+          <button class="btn-primary" id="exportAllRules">Export All Rules</button>
+          <button class="btn-secondary" id="importRules">Import Rules</button>
+          <button class="btn-secondary" id="backupRules">Create Backup</button>
+          <button class="btn-danger" id="clearAllRules">Clear All Rules</button>
+        </div>
+
+        <div class="rules-editor">
+          <h3>Rules Editor</h3>
+          <div class="editor-toolbar">
+            <button class="btn-secondary" id="formatRules">Format JSON</button>
+            <button class="btn-secondary" id="validateRules">Validate</button>
+            <button class="btn-secondary" id="resetEditor">Reset</button>
+          </div>
+          <textarea id="rulesEditor" class="code-editor" placeholder="Rules will appear here in JSON format..."></textarea>
+          <div class="editor-status" id="editorStatus">
+            <span class="status-text">Ready</span>
+          </div>
+        </div>
+
+        <div class="rules-stats">
+          <h3>Statistics</h3>
+          <div class="stats-grid">
+            <div class="stat-card">
+              <span class="stat-value" id="totalRulesCount">0</span>
+              <span class="stat-label">Total Rules</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-value" id="activeRulesCount">0</span>
+              <span class="stat-label">Active Rules</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-value" id="totalModifications">0</span>
+              <span class="stat-label">Total Modifications</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-value" id="lastBackup">Never</span>
+              <span class="stat-label">Last Backup</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Advanced Settings -->
+      <section class="section" id="advancedSection">
+        <h2>Advanced Settings</h2>
+        
+        <div class="setting-group">
+          <h3>Performance</h3>
+          
+          <div class="setting-item">
+            <label class="setting-label">
+              <span>Response size limit (MB)</span>
+              <input type="number" id="responseSizeLimit" value="10" min="1" max="100" step="1">
+              <small>Don't modify responses larger than this size</small>
+            </label>
+          </div>
+
+          <div class="setting-item">
+            <label class="setting-label">
+              <span>Concurrent modifications</span>
+              <input type="number" id="concurrentModifications" value="5" min="1" max="20" step="1">
+              <small>Maximum simultaneous response modifications</small>
+            </label>
+          </div>
+
+          <div class="setting-item">
+            <label class="setting-label">
+              <input type="checkbox" id="disableForLocalhost">
+              <div class="setting-info">
+                <strong>Disable for localhost</strong>
+                <small>Don't intercept requests to local development servers</small>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div class="setting-group">
+          <h3>Security</h3>
+          
+          <div class="setting-item">
+            <label class="setting-label">
+              <input type="checkbox" id="blockMaliciousPatterns" checked>
+              <div class="setting-info">
+                <strong>Block malicious patterns</strong>
+                <small>Prevent modifications that could be harmful</small>
+              </div>
+            </label>
+          </div>
+
+          <div class="setting-item">
+            <label class="setting-label">
+              <input type="checkbox" id="requireHttps">
+              <div class="setting-info">
+                <strong>Require HTTPS for modifications</strong>
+                <small>Only modify secure requests</small>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div class="setting-group">
+          <h3>Developer Options</h3>
+          
+          <div class="setting-item">
+            <label class="setting-label">
+              <input type="checkbox" id="enableExperimental">
+              <div class="setting-info">
+                <strong>Enable experimental features</strong>
+                <small>Access beta features and advanced functionality</small>
+              </div>
+            </label>
+          </div>
+
+          <div class="setting-item">
+            <label class="setting-label">
+              <span>Custom headers (JSON)</span>
+              <textarea id="customHeaders" rows="3" placeholder='{"X-Custom": "value"}'></textarea>
+              <small>Additional headers to add to all modified responses</small>
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <!-- About Section -->
+      <section class="section" id="aboutSection">
+        <h2>About BrowserCustom</h2>
+        
+        <div class="about-content">
+          <div class="about-logo">
+            <h1>🔧 BrowserCustom</h1>
+            <p class="version">Version 1.0.0</p>
+          </div>
+
+          <div class="about-description">
+            <p>
+              BrowserCustom is a powerful browser extension that enables real-time 
+              response injection and modification. Perfect for developers who need 
+              to test API responses, debug web applications, or modify content 
+              without backend changes.
+            </p>
+          </div>
+
+          <div class="about-features">
+            <h3>Key Features</h3>
+            <ul>
+              <li>✅ Real-time response modification</li>
+              <li>✅ JSON Path support for targeted changes</li>
+              <li>✅ Header injection and modification</li>
+              <li>✅ Regular expression replacements</li>
+              <li>✅ JavaScript-based custom modifications</li>
+              <li>✅ Live request monitoring</li>
+              <li>✅ Import/export rule configurations</li>
+              <li>✅ Modern, intuitive interface</li>
+            </ul>
+          </div>
+
+          <div class="about-links">
+            <h3>Resources</h3>
+            <div class="links-grid">
+              <a href="#" class="link-card">
+                <span class="link-icon">📖</span>
+                <span>Documentation</span>
+              </a>
+              <a href="#" class="link-card">
+                <span class="link-icon">💬</span>
+                <span>Support</span>
+              </a>
+              <a href="#" class="link-card">
+                <span class="link-icon">🐛</span>
+                <span>Report Issue</span>
+              </a>
+              <a href="#" class="link-card">
+                <span class="link-icon">⭐</span>
+                <span>Rate Extension</span>
+              </a>
+            </div>
+          </div>
+
+          <div class="about-credits">
+            <h3>Credits</h3>
+            <p>
+              Created with ❤️ for developers who need powerful browser modification tools.
+              Built using modern web technologies and Chrome Extension APIs.
+            </p>
+            <p class="license">
+              Licensed under MIT License • © 2024 BrowserCustom
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="options-footer">
+      <div class="footer-actions">
+        <button class="btn-secondary" id="resetToDefaults">Reset to Defaults</button>
+        <button class="btn-primary" id="saveSettings">Save Settings</button>
+      </div>
+      <div class="save-status" id="saveStatus">
+        <span id="saveStatusText">Settings saved successfully!</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Hidden file input for imports -->
+  <input type="file" id="fileInput" accept=".json" style="display: none;">
+
+  <script src="options.js"></script>
+</body>
+</html>

@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BrowserCustom</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="popup-container">
+    <header class="popup-header">
+      <h1>BrowserCustom</h1>
+      <div class="status-indicator">
+        <span class="status-dot" id="statusDot"></span>
+        <span id="statusText">Active</span>
+      </div>
+    </header>
+
+    <main class="popup-main">
+      <div class="tabs">
+        <button class="tab-button active" data-tab="rules">Rules</button>
+        <button class="tab-button" data-tab="monitor">Monitor</button>
+        <button class="tab-button" data-tab="settings">Settings</button>
+      </div>
+
+      <!-- Rules Tab -->
+      <div class="tab-content active" id="rulesTab">
+        <div class="section-header">
+          <h3>Response Rules</h3>
+          <button class="btn-primary" id="addRuleBtn">+ Add Rule</button>
+        </div>
+        
+        <div class="rules-list" id="rulesList">
+          <!-- Rules will be populated here -->
+        </div>
+
+        <div class="empty-state" id="emptyRules">
+          <p>No rules configured</p>
+          <button class="btn-primary" id="addFirstRuleBtn">Create your first rule</button>
+        </div>
+      </div>
+
+      <!-- Monitor Tab -->
+      <div class="tab-content" id="monitorTab">
+        <div class="section-header">
+          <h3>Live Monitor</h3>
+          <button class="btn-secondary" id="clearMonitorBtn">Clear</button>
+        </div>
+        
+        <div class="monitor-stats">
+          <div class="stat">
+            <span class="stat-value" id="totalRequests">0</span>
+            <span class="stat-label">Total Requests</span>
+          </div>
+          <div class="stat">
+            <span class="stat-value" id="modifiedRequests">0</span>
+            <span class="stat-label">Modified</span>
+          </div>
+        </div>
+
+        <div class="monitor-list" id="monitorList">
+          <!-- Request logs will appear here -->
+        </div>
+      </div>
+
+      <!-- Settings Tab -->
+      <div class="tab-content" id="settingsTab">
+        <div class="section-header">
+          <h3>Settings</h3>
+        </div>
+        
+        <div class="settings-list">
+          <div class="setting-item">
+            <label class="setting-label">
+              <input type="checkbox" id="debugMode">
+              <span>Debug Mode</span>
+            </label>
+          </div>
+          
+          <div class="setting-item">
+            <label class="setting-label">
+              <input type="checkbox" id="showNotifications">
+              <span>Show Notifications</span>
+            </label>
+          </div>
+          
+          <div class="setting-item">
+            <label class="setting-label">
+              <span>Max Log Entries</span>
+              <input type="number" id="maxLogEntries" value="100" min="10" max="1000">
+            </label>
+          </div>
+        </div>
+
+        <div class="section-actions">
+          <button class="btn-secondary" id="exportRulesBtn">Export Rules</button>
+          <button class="btn-secondary" id="importRulesBtn">Import Rules</button>
+          <button class="btn-danger" id="resetBtn">Reset All</button>
+        </div>
+      </div>
+    </main>
+
+    <footer class="popup-footer">
+      <button class="btn-primary" id="openOptionsBtn">⚙️ Options</button>
+    </footer>
+  </div>
+
+  <!-- Add Rule Modal -->
+  <div class="modal" id="addRuleModal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>Add Response Rule</h3>
+        <button class="modal-close" id="closeModalBtn">&times;</button>
+      </div>
+      
+      <div class="modal-body">
+        <form id="ruleForm">
+          <div class="form-group">
+            <label for="ruleName">Rule Name</label>
+            <input type="text" id="ruleName" required>
+          </div>
+          
+          <div class="form-group">
+            <label for="ruleUrl">URL Pattern</label>
+            <input type="text" id="ruleUrl" placeholder="https://api.example.com/*" required>
+            <small>Use * as wildcard, or regex patterns</small>
+          </div>
+          
+          <div class="form-group">
+            <label for="ruleMethod">Method</label>
+            <select id="ruleMethod">
+              <option value="GET">GET</option>
+              <option value="POST">POST</option>
+              <option value="PUT">PUT</option>
+              <option value="DELETE">DELETE</option>
+              <option value="*">Any</option>
+            </select>
+          </div>
+          
+          <div class="form-group">
+            <label for="ruleResponseType">Response Type</label>
+            <select id="ruleResponseType">
+              <option value="json">JSON</option>
+              <option value="html">HTML</option>
+              <option value="javascript">JavaScript</option>
+              <option value="css">CSS</option>
+              <option value="text">Text</option>
+              <option value="*">Any</option>
+            </select>
+          </div>
+          
+          <div class="form-group">
+            <label for="ruleModification">Modification Type</label>
+            <select id="ruleModification">
+              <option value="replace">Replace Text</option>
+              <option value="jsonpath">JSON Path</option>
+              <option value="header">Headers Only</option>
+              <option value="javascript">JavaScript</option>
+            </select>
+          </div>
+          
+          <div class="form-group" id="replaceGroup">
+            <label for="replacePattern">Pattern</label>
+            <input type="text" id="replacePattern" placeholder="Text to replace">
+          </div>
+          
+          <div class="form-group" id="valueGroup">
+            <label for="replaceValue">Replace With</label>
+            <input type="text" id="replaceValue" placeholder="New value">
+          </div>
+          
+          <div class="form-group" id="jsonPathGroup" style="display: none;">
+            <label for="jsonPath">JSON Path</label>
+            <input type="text" id="jsonPath" placeholder="$.data[*].name">
+          </div>
+          
+          <div class="form-group" id="headerGroup" style="display: none;">
+            <label>Headers</label>
+            <div class="header-list" id="headerList">
+              <div class="header-item">
+                <input type="text" placeholder="Header name" class="header-name">
+                <input type="text" placeholder="Header value" class="header-value">
+                <button type="button" class="btn-remove">-</button>
+              </div>
+            </div>
+            <button type="button" class="btn-secondary" id="addHeaderBtn">+ Add Header</button>
+          </div>
+        </form>
+      </div>
+      
+      <div class="modal-footer">
+        <button class="btn-secondary" id="cancelRuleBtn">Cancel</button>
+        <button class="btn-primary" id="saveRuleBtn">Save Rule</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BrowserCustom</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #f5f5f5;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* Browser Address Bar */
+    .browser-address-bar {
+      display: flex;
+      align-items: center;
+      padding: 8px 16px;
+      background: white;
+      border-bottom: 1px solid #ddd;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      z-index: 1000;
+    }
+
+    .nav-button {
+      width: 32px;
+      height: 32px;
+      border: none;
+      background: #f0f0f0;
+      border-radius: 6px;
+      margin-right: 8px;
+      cursor: pointer;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.2s;
+    }
+
+    .nav-button:hover {
+      background: #e0e0e0;
+    }
+
+    .nav-button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .address-input {
+      flex: 1;
+      height: 32px;
+      padding: 0 12px;
+      border: 1px solid #ddd;
+      border-radius: 16px;
+      font-size: 14px;
+      background: #f8f9fa;
+      outline: none;
+      margin-right: 8px;
+    }
+
+    .address-input:focus {
+      border-color: #667eea;
+      background: white;
+    }
+
+    .tools-button {
+      width: 32px;
+      height: 32px;
+      border: none;
+      background: #667eea;
+      color: white;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.2s;
+    }
+
+    .tools-button:hover {
+      background: #5a67d8;
+    }
+
+    /* Web Content Container */
+    .web-content {
+      height: calc(100vh - 49px);
+      overflow: auto;
+    }
+
+    .web-content iframe {
+      width: 100%;
+      height: 100%;
+      border: none;
+    }
+
+    /* Response Panel */
+    .response-panel {
+      position: fixed;
+      top: 49px;
+      right: 0;
+      width: 400px;
+      height: calc(100vh - 49px);
+      background: white;
+      border-left: 1px solid #ddd;
+      box-shadow: -2px 0 8px rgba(0,0,0,0.1);
+      z-index: 999;
+      display: none;
+      flex-direction: column;
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px;
+      border-bottom: 1px solid #eee;
+      background: #f8f9fa;
+    }
+
+    .panel-header h3 {
+      font-size: 16px;
+      font-weight: 600;
+      color: #333;
+    }
+
+    .close-button {
+      width: 24px;
+      height: 24px;
+      border: none;
+      background: none;
+      font-size: 18px;
+      cursor: pointer;
+      color: #666;
+      border-radius: 4px;
+    }
+
+    .close-button:hover {
+      background: #e0e0e0;
+    }
+
+    .panel-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+    }
+
+    .quick-rule {
+      margin-bottom: 24px;
+      padding: 16px;
+      background: #f8f9fa;
+      border-radius: 8px;
+      border: 1px solid #e0e0e0;
+    }
+
+    .quick-rule h4 {
+      margin-bottom: 12px;
+      font-size: 14px;
+      font-weight: 600;
+      color: #333;
+    }
+
+    .form-group {
+      margin-bottom: 12px;
+    }
+
+    .form-group label {
+      display: block;
+      margin-bottom: 4px;
+      font-size: 12px;
+      font-weight: 500;
+      color: #666;
+    }
+
+    .form-group input {
+      width: 100%;
+      padding: 8px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      font-size: 13px;
+    }
+
+    .form-group input:focus {
+      outline: none;
+      border-color: #667eea;
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 10px;
+      background: #667eea;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .btn-primary:hover {
+      background: #5a67d8;
+    }
+
+    .current-rules {
+      margin-top: 24px;
+    }
+
+    .current-rules h4 {
+      margin-bottom: 12px;
+      font-size: 14px;
+      font-weight: 600;
+      color: #333;
+    }
+
+    .rule-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px;
+      background: white;
+      border: 1px solid #e0e0e0;
+      border-radius: 6px;
+      margin-bottom: 8px;
+    }
+
+    .rule-info strong {
+      display: block;
+      font-size: 13px;
+      color: #333;
+      margin-bottom: 2px;
+    }
+
+    .rule-info small {
+      font-size: 11px;
+      color: #666;
+      font-family: monospace;
+    }
+
+    .rule-actions {
+      display: flex;
+      gap: 4px;
+    }
+
+    .btn-small {
+      padding: 4px 8px;
+      font-size: 11px;
+      border: 1px solid #ddd;
+      background: white;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn-small:hover {
+      background: #f0f0f0;
+    }
+
+    .btn-danger {
+      color: #dc3545;
+      border-color: #dc3545;
+    }
+
+    .btn-danger:hover {
+      background: #dc3545;
+      color: white;
+    }
+
+    /* Welcome Page */
+    .welcome-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      text-align: center;
+      padding: 40px;
+    }
+
+    .welcome-logo {
+      font-size: 64px;
+      margin-bottom: 24px;
+    }
+
+    .welcome-title {
+      font-size: 32px;
+      font-weight: 600;
+      color: #333;
+      margin-bottom: 16px;
+    }
+
+    .welcome-subtitle {
+      font-size: 18px;
+      color: #666;
+      margin-bottom: 32px;
+      max-width: 600px;
+    }
+
+    .welcome-features {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 24px;
+      margin-bottom: 32px;
+      max-width: 800px;
+    }
+
+    .feature-card {
+      padding: 24px;
+      background: white;
+      border-radius: 8px;
+      border: 1px solid #e0e0e0;
+      text-align: left;
+    }
+
+    .feature-icon {
+      font-size: 24px;
+      margin-bottom: 12px;
+    }
+
+    .feature-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: #333;
+      margin-bottom: 8px;
+    }
+
+    .feature-description {
+      font-size: 14px;
+      color: #666;
+      line-height: 1.4;
+    }
+
+    .welcome-actions {
+      display: flex;
+      gap: 16px;
+    }
+
+    .btn-large {
+      padding: 12px 24px;
+      font-size: 16px;
+      border-radius: 8px;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-primary-large {
+      background: #667eea;
+      color: white;
+      border: none;
+    }
+
+    .btn-secondary-large {
+      background: white;
+      color: #667eea;
+      border: 2px solid #667eea;
+    }
+  </style>
+</head>
+<body>
+  <!-- Browser Address Bar -->
+  <div class="browser-address-bar">
+    <button class="nav-button" id="backBtn" title="Back">←</button>
+    <button class="nav-button" id="forwardBtn" title="Forward">→</button>
+    <button class="nav-button" id="reloadBtn" title="Reload">↻</button>
+    <input type="text" class="address-input" id="addressInput" placeholder="Enter URL or search..." />
+    <button class="tools-button" id="toolsBtn" title="Tools">⚙️</button>
+  </div>
+
+  <!-- Web Content Area -->
+  <div class="web-content" id="webContent">
+    <!-- Welcome Page -->
+    <div class="welcome-container">
+      <div class="welcome-logo">🔧</div>
+      <h1 class="welcome-title">BrowserCustom</h1>
+      <p class="welcome-subtitle">
+        A standalone browser with built-in response injection capabilities. 
+        Perfect for development, testing, and debugging web applications.
+      </p>
+      
+      <div class="welcome-features">
+        <div class="feature-card">
+          <div class="feature-icon">🔄</div>
+          <div class="feature-title">Response Injection</div>
+          <div class="feature-description">Modify HTTP responses in real-time without backend changes</div>
+        </div>
+        
+        <div class="feature-card">
+          <div class="feature-icon">📊</div>
+          <div class="feature-title">Network Monitoring</div>
+          <div class="feature-description">Live view of all network requests and responses</div>
+        </div>
+        
+        <div class="feature-card">
+          <div class="feature-icon">⚙️</div>
+          <div class="feature-title">Rule Engine</div>
+          <div class="feature-description">Powerful rules for JSON, headers, and content modification</div>
+        </div>
+        
+        <div class="feature-card">
+          <div class="feature-icon">🏢</div>
+          <div class="feature-title">Corporate Ready</div>
+          <div class="feature-description">No extensions required - full standalone application</div>
+        </div>
+      </div>
+      
+      <div class="welcome-actions">
+        <button class="btn-large btn-primary-large" onclick="browserCustom.navigateToUrl('https://jsonplaceholder.typicode.com/posts/1')">
+          🧪 Try Demo API
+        </button>
+        <button class="btn-large btn-secondary-large" onclick="document.getElementById('toolsBtn').click()">
+          ⚙️ Open Tools
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Response Panel (initially hidden) -->
+  <div class="response-panel" id="responsePanel">
+    <div class="panel-header">
+      <h3>Response Rules</h3>
+      <button class="close-button" onclick="browserCustom.toggleResponsePanel()">×</button>
+    </div>
+    <div class="panel-content">
+      <div class="quick-rule">
+        <h4>Quick Rule</h4>
+        <div class="form-group">
+          <label>URL Pattern:</label>
+          <input type="text" id="quickUrl" placeholder="https://api.example.com/*" />
+        </div>
+        <div class="form-group">
+          <label>Replace Text:</label>
+          <input type="text" id="quickFind" placeholder="Text to find" />
+        </div>
+        <div class="form-group">
+          <label>With:</label>
+          <input type="text" id="quickReplace" placeholder="Replacement text" />
+        </div>
+        <button onclick="browserCustom.addQuickRule()" class="btn-primary">Add Rule</button>
+      </div>
+      
+      <div class="current-rules">
+        <h4>Active Rules for This Page</h4>
+        <div id="rulesList">
+          <p>No active rules for this page</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Initialize browser interface
+    document.addEventListener('DOMContentLoaded', () => {
+      const browserCustom = new BrowserCustomInterface();
+      window.browserCustom = browserCustom;
+    });
+
+    class BrowserCustomInterface {
+      constructor() {
+        this.addressInput = document.getElementById('addressInput');
+        this.backBtn = document.getElementById('backBtn');
+        this.forwardBtn = document.getElementById('forwardBtn');
+        this.reloadBtn = document.getElementById('reloadBtn');
+        this.toolsBtn = document.getElementById('toolsBtn');
+        this.responsePanel = document.getElementById('responsePanel');
+        this.isResponsePanelOpen = false;
+        
+        this.initializeInterface();
+      }
+
+      initializeInterface() {
+        this.setupEventListeners();
+        this.updateNavigationButtons();
+      }
+
+      setupEventListeners() {
+        // Navigation buttons
+        this.backBtn.onclick = () => window.history.back();
+        this.forwardBtn.onclick = () => window.history.forward();
+        this.reloadBtn.onclick = () => window.location.reload();
+        
+        // Address bar
+        this.addressInput.addEventListener('keypress', (e) => {
+          if (e.key === 'Enter') {
+            this.navigateToUrl(this.addressInput.value);
+          }
+        });
+
+        // Tools button
+        this.toolsBtn.onclick = () => this.toggleResponsePanel();
+
+        // Navigation state changes
+        window.addEventListener('popstate', () => {
+          this.updateAddressBar();
+          this.updateNavigationButtons();
+        });
+
+        // Update navigation buttons on load
+        window.addEventListener('load', () => {
+          this.updateNavigationButtons();
+        });
+      }
+
+      navigateToUrl(url) {
+        // Handle search queries
+        if (!url.startsWith('http') && !url.startsWith('file') && !url.includes('.')) {
+          url = `https://www.google.com/search?q=${encodeURIComponent(url)}`;
+        }
+        
+        window.location.href = url;
+      }
+
+      updateAddressBar() {
+        this.addressInput.value = window.location.href;
+      }
+
+      updateNavigationButtons() {
+        this.backBtn.disabled = !window.history.length || window.history.length <= 1;
+        this.forwardBtn.disabled = window.history.length <= window.history.state?.index;
+      }
+
+      toggleResponsePanel() {
+        this.isResponsePanelOpen = !this.isResponsePanelOpen;
+        this.responsePanel.style.display = this.isResponsePanelOpen ? 'block' : 'none';
+        
+        if (this.isResponsePanelOpen) {
+          this.loadCurrentRules();
+        }
+      }
+
+      async loadCurrentRules() {
+        try {
+          if (window.electronAPI) {
+            const rules = await window.electronAPI.getRules();
+            const currentUrl = window.location.href;
+            const matchingRules = rules.filter(rule => 
+              rule.enabled && this.urlMatches(rule.url, currentUrl)
+            );
+            
+            const rulesList = document.getElementById('rulesList');
+            rulesList.innerHTML = '';
+            
+            if (matchingRules.length === 0) {
+              rulesList.innerHTML = '<p>No active rules for this page</p>';
+            } else {
+              matchingRules.forEach(rule => {
+                const ruleElement = document.createElement('div');
+                ruleElement.className = 'rule-item';
+                ruleElement.innerHTML = `
+                  <div class="rule-info">
+                    <strong>${rule.name}</strong>
+                    <small>${rule.url}</small>
+                  </div>
+                  <div class="rule-actions">
+                    <button onclick="browserCustom.toggleRule('${rule.id}')" class="btn-small">Toggle</button>
+                    <button onclick="browserCustom.deleteRule('${rule.id}')" class="btn-small btn-danger">Delete</button>
+                  </div>
+                `;
+                rulesList.appendChild(ruleElement);
+              });
+            }
+          }
+        } catch (error) {
+          console.error('Failed to load rules:', error);
+          document.getElementById('rulesList').innerHTML = '<p>Failed to load rules</p>';
+        }
+      }
+
+      urlMatches(pattern, url) {
+        if (pattern === '<all_urls>') return true;
+        
+        // Simple wildcard matching
+        const regex = new RegExp(
+          '^' + pattern.replace(/\*/g, '.*').replace(/\?/g, '.') + '$'
+        );
+        return regex.test(url);
+      }
+
+      async addQuickRule() {
+        const url = document.getElementById('quickUrl').value;
+        const findText = document.getElementById('quickFind').value;
+        const replaceText = document.getElementById('quickReplace').value;
+        
+        if (!url || !findText) {
+          alert('Please enter URL pattern and text to replace');
+          return;
+        }
+        
+        const rule = {
+          name: `Quick Rule - ${findText.substring(0, 20)}`,
+          url: url,
+          method: '*',
+          responseType: '*',
+          modifications: [
+            {
+              type: 'replace',
+              pattern: findText,
+              value: replaceText
+            }
+          ],
+          enabled: true
+        };
+        
+        try {
+          if (window.electronAPI) {
+            await window.electronAPI.addRule(rule);
+            this.loadCurrentRules();
+            
+            // Clear form
+            document.getElementById('quickFind').value = '';
+            document.getElementById('quickReplace').value = '';
+            
+            alert('Rule added successfully!');
+          } else {
+            alert('Electron API not available - running in browser mode');
+          }
+        } catch (error) {
+          alert('Failed to add rule: ' + error.message);
+        }
+      }
+
+      async toggleRule(ruleId) {
+        try {
+          if (window.electronAPI) {
+            await window.electronAPI.toggleRule(ruleId);
+            this.loadCurrentRules();
+          }
+        } catch (error) {
+          alert('Failed to toggle rule: ' + error.message);
+        }
+      }
+
+      async deleteRule(ruleId) {
+        if (!confirm('Are you sure you want to delete this rule?')) {
+          return;
+        }
+        
+        try {
+          if (window.electronAPI) {
+            await window.electronAPI.deleteRule(ruleId);
+            this.loadCurrentRules();
+          }
+        } catch (error) {
+          alert('Failed to delete rule: ' + error.message);
+        }
+      }
+    }
+  </script>
+</body>
+</html>

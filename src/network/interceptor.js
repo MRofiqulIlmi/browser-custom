@@ -160,6 +160,15 @@ class NetworkInterceptor {
   }
 
   applyHeaderModifications(headers, modifications) {
+    // Handle both object format (Electron) and array format
+    if (!Array.isArray(headers)) {
+      // Convert object format to array format for processing
+      headers = Object.entries(headers).map(([name, value]) => ({
+        name,
+        value: Array.isArray(value) ? value[0] : value
+      }));
+    }
+
     const modifiedHeaders = [...headers];
 
     for (const [name, value] of Object.entries(modifications)) {
@@ -277,8 +286,20 @@ class NetworkInterceptor {
   getHeaderValue(headers, name) {
     if (!headers) return null;
     
-    const header = headers.find(h => h.name.toLowerCase() === name.toLowerCase());
-    return header ? header.value : null;
+    // Handle both object format (Electron) and array format
+    if (Array.isArray(headers)) {
+      const header = headers.find(h => h.name.toLowerCase() === name.toLowerCase());
+      return header ? header.value : null;
+    } else {
+      // Object format: { 'content-type': ['value1', 'value2'] }
+      const normalizedName = name.toLowerCase();
+      const key = Object.keys(headers).find(k => k.toLowerCase() === normalizedName);
+      if (key) {
+        const values = headers[key];
+        return Array.isArray(values) ? values[0] : values;
+      }
+      return null;
+    }
   }
 
   addNetworkLog(logEntry) {

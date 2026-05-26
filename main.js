@@ -1,4 +1,4 @@
-const { app, BrowserWindow, session, ipcMain, Menu, dialog } = require('electron');
+const { app, BrowserWindow, session, ipcMain, Menu, dialog, protocol, net } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { NetworkInterceptor } = require('./src/network/interceptor');
@@ -13,6 +13,7 @@ let mainWindow;
 let rulesWindow;
 let monitorWindow;
 let statusOverrideWindow;
+let responseOverrideWindow;
 let networkInterceptor;
 let ruleManager;
 
@@ -85,7 +86,50 @@ class BrowserCustomApp {
   setupNetworkInterception() {
     const defaultSession = session.defaultSession;
 
-    // Set up request interception for logging
+    // protocol.handle intercepts ALL http/https requests.
+    // Handles both status code overrides AND response body overrides.
+    for (const scheme of ['https', 'http']) {
+      protocol.handle(scheme, async (request) => {
+        const matchingRules = await ruleManager.getMatchingRules(request.url, request.method);
+        const statusRule = matchingRules.find(r => r.statusCode);
+        const bodyRule = matchingRules.find(r => r.responseBody !== undefined && r.responseBody !== null);
+
+        if (!statusRule && !bodyRule) {
+          return net.fetch(request, { bypassCustomProtocolHandlers: true });
+        }
+
+        const response = await net.fetch(request, { bypassCustomProtocolHandlers: true });
+
+        let body = response.body;
+        let contentType = response.headers.get('content-type') || 'application/json';
+
+        if (bodyRule) {
+          console.log(`[BrowserCustom] Body override for ${request.url}`);
+          body = bodyRule.responseBody;
+          contentType = bodyRule.responseContentType || contentType;
+        }
+
+        const status = statusRule ? statusRule.statusCode : response.status;
+        const statusText = statusRule
+          ? networkInterceptor.getStatusText(statusRule.statusCode)
+          : response.statusText;
+
+        if (statusRule) {
+          console.log(`[BrowserCustom] Status override: ${response.status} → ${status} for ${request.url}`);
+        }
+
+        const headers = new Headers(response.headers);
+        if (bodyRule) {
+          headers.set('content-type', contentType);
+          headers.delete('content-length');
+          headers.delete('content-encoding');
+        }
+
+        return new Response(body, { status, statusText, headers });
+      });
+    }
+
+    // webRequest listeners for logging
     defaultSession.webRequest.onBeforeRequest(
       { urls: ['*://*/*'] },
       async (details, callback) => {
@@ -99,34 +143,10 @@ class BrowserCustomApp {
       }
     );
 
-    // Header interception + status code override
     defaultSession.webRequest.onHeadersReceived(
       { urls: ['*://*/*'] },
       async (details, callback) => {
         try {
-          // First, check for status code override directly
-          const allRules = ruleManager.rules.filter(r => r.statusCode && r.enabled);
-          const rules = await ruleManager.getMatchingRules(details.url, details.method);
-          const statusRule = rules.find(r => r.statusCode);
-
-          // Debug: log when we have active status code rules
-          if (allRules.length > 0 && details.url.includes('/api/') || details.url.includes('/secure/')) {
-            console.log(`[BrowserCustom] CHECK: ${details.method} ${details.url}`);
-            console.log(`[BrowserCustom]   Active status rules: ${allRules.length}, Matched: ${rules.length}`);
-            allRules.forEach(r => console.log(`[BrowserCustom]   Rule: "${r.url}" method=${r.method} status=${r.statusCode}`));
-          }
-
-          if (statusRule) {
-            const statusText = networkInterceptor.getStatusText(statusRule.statusCode);
-            console.log(`[BrowserCustom] OVERRIDE: ${details.statusCode} → ${statusRule.statusCode} for ${details.url}`);
-            callback({
-              responseHeaders: details.responseHeaders,
-              statusLine: `HTTP/1.1 ${statusRule.statusCode} ${statusText}`
-            });
-            return;
-          }
-
-          // No status override — process normally through interceptor
           const modifiedResponse = await networkInterceptor.handleHeadersReceived(details);
           callback(modifiedResponse);
         } catch (error) {
@@ -136,7 +156,6 @@ class BrowserCustomApp {
       }
     );
 
-    // Response completion logging
     defaultSession.webRequest.onCompleted(
       { urls: ['*://*/*'] },
       async (details) => {
@@ -287,6 +306,34 @@ class BrowserCustomApp {
     });
   }
 
+  createResponseOverrideWindow() {
+    if (responseOverrideWindow) {
+      responseOverrideWindow.focus();
+      return;
+    }
+
+    responseOverrideWindow = new BrowserWindow({
+      width: 900,
+      height: 700,
+      minWidth: 700,
+      minHeight: 500,
+      webPreferences: {
+        nodeIntegration: true,
+        contextIsolation: false
+      },
+      parent: mainWindow,
+      modal: false,
+      title: 'Response Body Override - BrowserCustom',
+      alwaysOnTop: true
+    });
+
+    responseOverrideWindow.loadFile('src/ui/response-override.html');
+
+    responseOverrideWindow.on('closed', () => {
+      responseOverrideWindow = null;
+    });
+  }
+
   setupIpcHandlers() {
     // Rule management IPC handlers
     ipcMain.handle('get-rules', async () => {
@@ -347,6 +394,26 @@ class BrowserCustomApp {
 
     ipcMain.handle('show-status-override-window', () => {
       this.createStatusOverrideWindow();
+    });
+
+    ipcMain.handle('show-response-override-window', () => {
+      this.createResponseOverrideWindow();
+    });
+
+    // Fetch a URL's response body for editing
+    ipcMain.handle('fetch-response-body', async (event, url, method) => {
+      try {
+        const options = { method: method || 'GET', bypassCustomProtocolHandlers: true };
+        if (method === 'POST') {
+          options.headers = { 'Content-Type': 'application/json' };
+        }
+        const response = await net.fetch(url, options);
+        const text = await response.text();
+        const contentType = response.headers.get('content-type') || '';
+        return { body: text, contentType, status: response.status };
+      } catch (error) {
+        return { error: error.message };
+      }
     });
 
     ipcMain.handle('get-app-info', () => {
@@ -467,6 +534,13 @@ class BrowserCustomApp {
             accelerator: 'CmdOrCtrl+Shift+S',
             click: () => {
               this.createStatusOverrideWindow();
+            }
+          },
+          {
+            label: 'Response Body Override',
+            accelerator: 'CmdOrCtrl+Shift+B',
+            click: () => {
+              this.createResponseOverrideWindow();
             }
           },
           { type: 'separator' },

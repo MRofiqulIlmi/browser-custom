@@ -71,7 +71,7 @@ class BrowserCustomApp {
     app.on('certificate-error', (event, webContents, url, error, certificate, callback) => {
       // Logic to allow specific IPs or domains if needed
       // For now, we'll allow all for this internal tool, or check if it matches the user's IP
-      const whiteListedDomains = ['10.113.45.45'];
+      const whiteListedDomains = ['10.113.45.45', 'localhost'];
       if (whiteListedDomains.some(domain => url.includes(domain))) {
         event.preventDefault();
         callback(true);

@@ -151,7 +151,10 @@ class BrowserCustomInterface {
       }
     });
 
-    observer.observe(document.querySelector('title'), { childList: true });
+    const titleElement = document.querySelector('title');
+    if (titleElement) {
+      observer.observe(titleElement, { childList: true });
+    }
   }
 
   createResponsePanel() {

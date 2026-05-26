@@ -10,19 +10,23 @@ class ContentScript {
     this.originalFetch = window.fetch;
     this.originalXHR = window.XMLHttpRequest;
     this.interceptedRequests = new Map();
+    this.statusCodeRules = [];
     this.init();
   }
 
   init() {
+    // Load status code rules from background
+    this.loadStatusCodeRules();
+
     // Intercept fetch API
     this.interceptFetch();
-    
+
     // Intercept XMLHttpRequest
     this.interceptXHR();
-    
+
     // Intercept JavaScript source loading
     this.interceptJavaScriptSources();
-    
+
     // Listen for messages from background script
     chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       this.handleBackgroundMessage(request, sendResponse);
@@ -35,34 +39,71 @@ class ContentScript {
     console.log('BrowserCustom content script initialized');
   }
 
+  async loadStatusCodeRules() {
+    try {
+      const response = await chrome.runtime.sendMessage({ action: 'getStatusCodeRules' });
+      if (response?.success) {
+        this.statusCodeRules = response.rules;
+        console.log('[BrowserCustom] Loaded status code rules:', this.statusCodeRules.length);
+      }
+    } catch (error) {
+      console.error('[BrowserCustom] Failed to load status code rules:', error);
+    }
+  }
+
+  matchesUrlPattern(pattern, url) {
+    if (pattern === '<all_urls>') return true;
+    const regex = new RegExp(
+      '^' + pattern.replace(/\*/g, '.*').replace(/\?/g, '.') + '$'
+    );
+    return regex.test(url);
+  }
+
+  getOverrideStatusCode(url, method) {
+    for (const rule of this.statusCodeRules) {
+      if (rule.method && rule.method !== '*' && rule.method !== method) continue;
+      if (this.matchesUrlPattern(rule.url, url)) {
+        return rule.statusCode;
+      }
+    }
+    return null;
+  }
+
   interceptFetch() {
     const self = this;
-    
+
     window.fetch = function(input, init = {}) {
-      const requestId = this.generateRequestId();
+      const requestId = self.generateRequestId();
       const url = typeof input === 'string' ? input : input.url;
-      
-      // Store original request
+      const method = (init.method || 'GET').toUpperCase();
+
       self.interceptedRequests.set(requestId, {
         url,
-        method: init.method || 'GET',
+        method,
         headers: init.headers || {},
         body: init.body,
         timestamp: Date.now()
       });
 
-      // Execute original fetch
-      return self.originalFetch.call(this, input, init)
+      return self.originalFetch.call(window, input, init)
         .then(response => {
-          // Clone response to read body
-          const clonedResponse = response.clone();
-          
-          // Store response info for potential modification
+          const overrideStatus = self.getOverrideStatusCode(url, method);
+
           self.interceptedRequests.set(requestId + '_response', {
-            status: response.status,
+            status: overrideStatus || response.status,
             headers: response.headers,
             url: response.url
           });
+
+          if (overrideStatus) {
+            console.log(`[BrowserCustom] Overriding status ${response.status} → ${overrideStatus} for ${url}`);
+            const statusText = self.getStatusText(overrideStatus);
+            return new Response(response.body, {
+              status: overrideStatus,
+              statusText: statusText,
+              headers: response.headers
+            });
+          }
 
           return response;
         })
@@ -70,7 +111,7 @@ class ContentScript {
           self.interceptedRequests.delete(requestId);
           throw error;
         });
-    }.bind(this);
+    };
   }
 
   interceptXHR() {
@@ -82,13 +123,17 @@ class ContentScript {
       const originalOpen = xhr.open;
       const originalSend = xhr.send;
       let requestId = null;
+      let reqUrl = null;
+      let reqMethod = null;
 
       xhr.open = function(method, url, async = true, user, password) {
         requestId = self.generateRequestId();
-        
+        reqUrl = url;
+        reqMethod = method.toUpperCase();
+
         self.interceptedRequests.set(requestId, {
           url,
-          method: method.toUpperCase(),
+          method: reqMethod,
           headers: {},
           timestamp: Date.now()
         });
@@ -103,12 +148,22 @@ class ContentScript {
         }
 
         const originalOnReadyStateChange = xhr.onreadystatechange;
-        
+
         xhr.onreadystatechange = function() {
           if (xhr.readyState === 4 && requestId) {
+            const overrideStatus = self.getOverrideStatusCode(reqUrl, reqMethod);
+            const finalStatus = overrideStatus || xhr.status;
+            const finalStatusText = overrideStatus ? self.getStatusText(overrideStatus) : xhr.statusText;
+
+            if (overrideStatus) {
+              console.log(`[BrowserCustom] Overriding XHR status ${xhr.status} → ${overrideStatus} for ${reqUrl}`);
+              Object.defineProperty(this, 'status', { get: () => finalStatus });
+              Object.defineProperty(this, 'statusText', { get: () => finalStatusText });
+            }
+
             self.interceptedRequests.set(requestId + '_response', {
-              status: xhr.status,
-              statusText: xhr.statusText,
+              status: finalStatus,
+              statusText: finalStatusText,
               responseText: xhr.responseText,
               responseXML: xhr.responseXML,
               headers: xhr.getAllResponseHeaders()
@@ -263,6 +318,12 @@ class ContentScript {
       case 'getFunctionReplacements':
         const replacements = this.jsInjector.getFunctionReplacements();
         sendResponse({ replacements });
+        break;
+
+      case 'refreshStatusCodeRules':
+        this.loadStatusCodeRules().then(() => {
+          sendResponse({ success: true });
+        });
         break;
 
       default:
@@ -425,6 +486,20 @@ class ContentScript {
     
     (document.head || document.documentElement).appendChild(script);
     script.remove();
+  }
+
+  getStatusText(statusCode) {
+    const statusTexts = {
+      200: 'OK', 201: 'Created', 204: 'No Content',
+      301: 'Moved Permanently', 302: 'Found', 304: 'Not Modified',
+      400: 'Bad Request', 401: 'Unauthorized', 403: 'Forbidden',
+      404: 'Not Found', 405: 'Method Not Allowed', 408: 'Request Timeout',
+      409: 'Conflict', 410: 'Gone', 422: 'Unprocessable Entity',
+      429: 'Too Many Requests',
+      500: 'Internal Server Error', 502: 'Bad Gateway',
+      503: 'Service Unavailable', 504: 'Gateway Timeout'
+    };
+    return statusTexts[statusCode] || 'Unknown';
   }
 
   generateRequestId() {

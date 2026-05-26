@@ -150,6 +150,12 @@
           </div>
           
           <div class="form-group">
+            <label for="ruleStatusCode">Override Status Code</label>
+            <input type="number" id="ruleStatusCode" placeholder="e.g. 409" min="100" max="599">
+            <small>Leave empty to keep original status code</small>
+          </div>
+
+          <div class="form-group">
             <label for="ruleModification">Modification Type</label>
             <select id="ruleModification">
               <option value="replace">Replace Text</option>

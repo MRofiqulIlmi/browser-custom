@@ -6,7 +6,7 @@ import { JavaScriptInterceptor } from './js-interceptor.js';
 class BackgroundService {
   constructor() {
     this.ruleManager = new RuleManager();
-    this.interceptor = new ResponseInterceptor();
+    this.interceptor = new ResponseInterceptor(this.ruleManager);
     this.jsInterceptor = new JavaScriptInterceptor();
     this.jsModifications = new Map(); // Store JS source modifications
     this.functionReplacements = new Map(); // Store function replacements
@@ -228,6 +228,10 @@ class BackgroundService {
         sendResponse({ success: true, replacements });
         break;
 
+      case 'getStatusCodeRules':
+        this.handleGetStatusCodeRules(sendResponse);
+        break;
+
       default:
         console.warn('Unknown action:', request.action);
         sendResponse({ success: false, error: 'Unknown action' });
@@ -389,6 +393,22 @@ class BackgroundService {
       });
     } catch (error) {
       console.error('[BackgroundService] Failed to inject code:', error);
+      sendResponse({ success: false, error: error.message });
+    }
+  }
+
+  async handleGetStatusCodeRules(sendResponse) {
+    try {
+      const rules = await this.ruleManager.getRules();
+      const statusCodeRules = rules
+        .filter(rule => rule.enabled && rule.statusCode)
+        .map(rule => ({
+          url: rule.url,
+          method: rule.method,
+          statusCode: rule.statusCode
+        }));
+      sendResponse({ success: true, rules: statusCodeRules });
+    } catch (error) {
       sendResponse({ success: false, error: error.message });
     }
   }

@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Response Rules - BrowserCustom</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #f7fafc;
+      color: #2d3748;
+      padding: 16px;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    h2 { font-size: 18px; font-weight: 600; }
+
+    .btn {
+      padding: 8px 16px;
+      border: none;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn-primary { background: #667eea; color: white; }
+    .btn-primary:hover { background: #5a67d8; }
+    .btn-danger { background: #fc8181; color: white; }
+    .btn-danger:hover { background: #f56565; }
+    .btn-sm { padding: 4px 10px; font-size: 11px; border-radius: 4px; }
+    .btn-outline { background: white; color: #667eea; border: 1px solid #667eea; }
+    .btn-outline:hover { background: #667eea; color: white; }
+    .btn-ghost { background: transparent; color: #718096; border: 1px solid #e2e8f0; }
+    .btn-ghost:hover { background: #edf2f7; }
+
+    .rule-list {
+      flex: 1;
+      overflow-y: auto;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      background: white;
+    }
+
+    .rule-item {
+      padding: 12px 16px;
+      border-bottom: 1px solid #f0f0f0;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .rule-item:last-child { border-bottom: none; }
+
+    .rule-toggle {
+      position: relative;
+      width: 36px;
+      height: 20px;
+    }
+
+    .rule-toggle input { opacity: 0; width: 0; height: 0; }
+
+    .rule-toggle .slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: #cbd5e0;
+      border-radius: 20px;
+      transition: 0.3s;
+    }
+
+    .rule-toggle .slider::before {
+      content: "";
+      position: absolute;
+      height: 14px;
+      width: 14px;
+      left: 3px;
+      bottom: 3px;
+      background: white;
+      border-radius: 50%;
+      transition: 0.3s;
+    }
+
+    .rule-toggle input:checked + .slider { background: #48bb78; }
+    .rule-toggle input:checked + .slider::before { transform: translateX(16px); }
+
+    .rule-info { flex: 1; overflow: hidden; }
+
+    .rule-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: #2d3748;
+      margin-bottom: 2px;
+    }
+
+    .rule-url {
+      font-size: 11px;
+      font-family: 'SF Mono', Monaco, monospace;
+      color: #a0aec0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .rule-badges {
+      display: flex;
+      gap: 4px;
+      margin-top: 4px;
+    }
+
+    .badge {
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-weight: 600;
+    }
+
+    .badge-method { background: #bee3f8; color: #2a4365; }
+    .badge-type { background: #e9d8fd; color: #553c9a; }
+    .badge-status { background: #fed7d7; color: #9b2c2c; }
+
+    .rule-actions { display: flex; gap: 4px; }
+
+    .empty-state {
+      padding: 48px;
+      text-align: center;
+      color: #a0aec0;
+      font-size: 14px;
+    }
+
+    .status-bar {
+      margin-top: 8px;
+      padding: 6px 12px;
+      background: #edf2f7;
+      border-radius: 6px;
+      font-size: 11px;
+      color: #718096;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* Modal */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.4);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-overlay.active { display: flex; }
+
+    .modal {
+      background: white;
+      border-radius: 12px;
+      width: 500px;
+      max-height: 80vh;
+      overflow-y: auto;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    }
+
+    .modal-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid #e2e8f0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .modal-header h3 { font-size: 16px; }
+
+    .modal-close {
+      background: none;
+      border: none;
+      font-size: 20px;
+      cursor: pointer;
+      color: #a0aec0;
+    }
+
+    .modal-body { padding: 20px; }
+
+    .modal-footer {
+      padding: 16px 20px;
+      border-top: 1px solid #e2e8f0;
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .form-group {
+      margin-bottom: 14px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: #4a5568;
+      margin-bottom: 4px;
+    }
+
+    .form-group input, .form-group select, .form-group textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      font-size: 13px;
+      outline: none;
+    }
+
+    .form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+      border-color: #667eea;
+      box-shadow: 0 0 0 3px rgba(102,126,234,0.1);
+    }
+
+    .form-group small {
+      display: block;
+      margin-top: 2px;
+      font-size: 11px;
+      color: #a0aec0;
+    }
+
+    .form-row {
+      display: flex;
+      gap: 12px;
+    }
+
+    .form-row .form-group { flex: 1; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h2>Response Rules</h2>
+    <div style="display:flex;gap:8px;">
+      <button class="btn btn-ghost" onclick="exportRules()">Export</button>
+      <button class="btn btn-ghost" onclick="importRules()">Import</button>
+      <button class="btn btn-primary" onclick="showAddModal()">+ Add Rule</button>
+    </div>
+  </div>
+
+  <div class="rule-list" id="ruleList">
+    <div class="empty-state">Loading rules...</div>
+  </div>
+
+  <div class="status-bar">
+    <span id="statusText">Ready</span>
+    <span id="ruleCount">0 rules</span>
+  </div>
+
+  <!-- Add/Edit Rule Modal -->
+  <div class="modal-overlay" id="modalOverlay">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modalTitle">Add Rule</h3>
+        <button class="modal-close" onclick="hideModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="editRuleId" />
+        <div class="form-group">
+          <label>Rule Name</label>
+          <input type="text" id="ruleName" placeholder="My API Rule" />
+        </div>
+        <div class="form-group">
+          <label>URL Pattern</label>
+          <input type="text" id="ruleUrl" placeholder="https://api.example.com/*" />
+          <small>Use * as wildcard</small>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Method</label>
+            <select id="ruleMethod">
+              <option value="*">Any</option>
+              <option value="GET">GET</option>
+              <option value="POST">POST</option>
+              <option value="PUT">PUT</option>
+              <option value="DELETE">DELETE</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Response Type</label>
+            <select id="ruleResponseType">
+              <option value="*">Any</option>
+              <option value="json">JSON</option>
+              <option value="html">HTML</option>
+              <option value="javascript">JavaScript</option>
+              <option value="css">CSS</option>
+              <option value="text">Text</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Override Status Code</label>
+          <input type="number" id="ruleStatusCode" placeholder="e.g. 409 (leave empty to keep original)" min="100" max="599" />
+        </div>
+        <div class="form-group">
+          <label>Modification Type</label>
+          <select id="ruleModType" onchange="toggleModFields()">
+            <option value="none">None (status/header only)</option>
+            <option value="replace">Replace Text</option>
+            <option value="jsonpath">JSON Path</option>
+            <option value="javascript">JavaScript</option>
+          </select>
+        </div>
+        <div id="modFields" style="display:none;">
+          <div class="form-group" id="patternGroup">
+            <label id="patternLabel">Pattern</label>
+            <input type="text" id="modPattern" placeholder="Text to find" />
+          </div>
+          <div class="form-group" id="valueGroup">
+            <label>Value</label>
+            <input type="text" id="modValue" placeholder="Replacement value" />
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" onclick="hideModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="saveRule()">Save Rule</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const { ipcRenderer } = require('electron');
+
+    let rules = [];
+    let editingId = null;
+
+    async function loadRules() {
+      try {
+        rules = await ipcRenderer.invoke('get-rules');
+        renderRules();
+      } catch (error) {
+        console.error('Failed to load rules:', error);
+      }
+    }
+
+    function renderRules() {
+      const listEl = document.getElementById('ruleList');
+      document.getElementById('ruleCount').textContent = `${rules.length} rules`;
+
+      if (rules.length === 0) {
+        listEl.innerHTML = '<div class="empty-state">No rules configured.<br>Click "+ Add Rule" to create one.</div>';
+        return;
+      }
+
+      listEl.innerHTML = rules.map(rule => {
+        const badges = [
+          `<span class="badge badge-method">${rule.method || '*'}</span>`,
+          `<span class="badge badge-type">${rule.responseType || '*'}</span>`
+        ];
+        if (rule.statusCode) {
+          badges.push(`<span class="badge badge-status">Status: ${rule.statusCode}</span>`);
+        }
+
+        return `<div class="rule-item">
+          <label class="rule-toggle">
+            <input type="checkbox" ${rule.enabled ? 'checked' : ''} onchange="toggleRule('${rule.id}')" />
+            <span class="slider"></span>
+          </label>
+          <div class="rule-info">
+            <div class="rule-name">${rule.name}</div>
+            <div class="rule-url" title="${rule.url}">${rule.url}</div>
+            <div class="rule-badges">${badges.join('')}</div>
+          </div>
+          <div class="rule-actions">
+            <button class="btn btn-sm btn-outline" onclick="editRule('${rule.id}')">Edit</button>
+            <button class="btn btn-sm btn-danger" onclick="deleteRule('${rule.id}')">Del</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    async function toggleRule(id) {
+      await ipcRenderer.invoke('toggle-rule', id);
+      await loadRules();
+    }
+
+    async function deleteRule(id) {
+      if (!confirm('Delete this rule?')) return;
+      await ipcRenderer.invoke('delete-rule', id);
+      await loadRules();
+      updateStatus('Rule deleted');
+    }
+
+    function showAddModal() {
+      editingId = null;
+      document.getElementById('modalTitle').textContent = 'Add Rule';
+      document.getElementById('editRuleId').value = '';
+      document.getElementById('ruleName').value = '';
+      document.getElementById('ruleUrl').value = '';
+      document.getElementById('ruleMethod').value = '*';
+      document.getElementById('ruleResponseType').value = '*';
+      document.getElementById('ruleStatusCode').value = '';
+      document.getElementById('ruleModType').value = 'none';
+      document.getElementById('modPattern').value = '';
+      document.getElementById('modValue').value = '';
+      toggleModFields();
+      document.getElementById('modalOverlay').classList.add('active');
+    }
+
+    function editRule(id) {
+      const rule = rules.find(r => r.id === id);
+      if (!rule) return;
+
+      editingId = id;
+      document.getElementById('modalTitle').textContent = 'Edit Rule';
+      document.getElementById('ruleName').value = rule.name || '';
+      document.getElementById('ruleUrl').value = rule.url || '';
+      document.getElementById('ruleMethod').value = rule.method || '*';
+      document.getElementById('ruleResponseType').value = rule.responseType || '*';
+      document.getElementById('ruleStatusCode').value = rule.statusCode || '';
+
+      if (rule.modifications && rule.modifications.length > 0) {
+        const mod = rule.modifications[0];
+        document.getElementById('ruleModType').value = mod.type || 'none';
+        document.getElementById('modPattern').value = mod.pattern || mod.path || mod.script || '';
+        document.getElementById('modValue').value = mod.value || '';
+      } else {
+        document.getElementById('ruleModType').value = 'none';
+        document.getElementById('modPattern').value = '';
+        document.getElementById('modValue').value = '';
+      }
+
+      toggleModFields();
+      document.getElementById('modalOverlay').classList.add('active');
+    }
+
+    function hideModal() {
+      document.getElementById('modalOverlay').classList.remove('active');
+      editingId = null;
+    }
+
+    function toggleModFields() {
+      const type = document.getElementById('ruleModType').value;
+      const modFields = document.getElementById('modFields');
+      const patternLabel = document.getElementById('patternLabel');
+
+      if (type === 'none') {
+        modFields.style.display = 'none';
+        return;
+      }
+
+      modFields.style.display = 'block';
+      if (type === 'replace') patternLabel.textContent = 'Pattern (regex)';
+      else if (type === 'jsonpath') patternLabel.textContent = 'JSON Path';
+      else if (type === 'javascript') patternLabel.textContent = 'JavaScript Code';
+    }
+
+    async function saveRule() {
+      const name = document.getElementById('ruleName').value.trim();
+      const url = document.getElementById('ruleUrl').value.trim();
+      if (!name || !url) {
+        alert('Name and URL are required');
+        return;
+      }
+
+      const statusCodeVal = document.getElementById('ruleStatusCode').value;
+      const modType = document.getElementById('ruleModType').value;
+
+      const rule = {
+        name,
+        url,
+        method: document.getElementById('ruleMethod').value,
+        responseType: document.getElementById('ruleResponseType').value,
+        statusCode: statusCodeVal ? parseInt(statusCodeVal, 10) : null,
+        modifications: [],
+        headers: {}
+      };
+
+      if (modType !== 'none') {
+        const pattern = document.getElementById('modPattern').value;
+        const value = document.getElementById('modValue').value;
+        const mod = { type: modType };
+
+        if (modType === 'replace') { mod.pattern = pattern; mod.value = value; }
+        else if (modType === 'jsonpath') { mod.path = pattern; mod.value = value; }
+        else if (modType === 'javascript') { mod.script = pattern; }
+
+        rule.modifications.push(mod);
+      }
+
+      try {
+        if (editingId) {
+          await ipcRenderer.invoke('update-rule', editingId, rule);
+          updateStatus('Rule updated');
+        } else {
+          await ipcRenderer.invoke('add-rule', rule);
+          updateStatus('Rule added');
+        }
+        hideModal();
+        await loadRules();
+      } catch (error) {
+        alert('Failed to save rule: ' + error.message);
+      }
+    }
+
+    async function exportRules() {
+      const data = await ipcRenderer.invoke('export-rules');
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `browsercustom-rules-${Date.now()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      updateStatus('Rules exported');
+    }
+
+    function importRules() {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = '.json';
+      input.onchange = async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        try {
+          const text = await file.text();
+          const data = JSON.parse(text);
+          await ipcRenderer.invoke('import-rules', data);
+          await loadRules();
+          updateStatus(`Imported ${rules.length} rules`);
+        } catch (error) {
+          alert('Failed to import: ' + error.message);
+        }
+      };
+      input.click();
+    }
+
+    function updateStatus(text) {
+      document.getElementById('statusText').textContent = text;
+    }
+
+    // Listen for updates from main process
+    ipcRenderer.on('rules-updated', () => loadRules());
+
+    // Init
+    loadRules();
+  </script>
+</body>
+</html>

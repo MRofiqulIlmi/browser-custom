@@ -2,17 +2,18 @@
 import { JSONPath } from 'jsonpath-plus';
 
 export class ResponseInterceptor {
-  constructor() {
+  constructor(ruleManager) {
+    this.ruleManager = ruleManager;
     this.requestBodies = new Map();
   }
 
   async handleHeadersReceived(details) {
     const { url, method, responseHeaders, requestId } = details;
-    
+
     // Get matching rules
     const contentType = this.getHeaderValue(responseHeaders, 'content-type');
     const matchingRules = await this.getMatchingRules(url, method, contentType);
-    
+
     if (matchingRules.length === 0) {
       return { responseHeaders };
     }
@@ -26,8 +27,18 @@ export class ResponseInterceptor {
       }
     }
 
+    // Check for status code override
+    let statusLine;
+    for (const rule of matchingRules) {
+      if (rule.statusCode) {
+        statusLine = `HTTP/1.1 ${rule.statusCode} ${this.getStatusText(rule.statusCode)}`;
+        console.log(`[ResponseInterceptor] Overriding status → ${rule.statusCode} for ${url}`);
+        break;
+      }
+    }
+
     // Set up body interception if needed
-    const needsBodyModification = matchingRules.some(rule => 
+    const needsBodyModification = matchingRules.some(rule =>
       rule.modifications && rule.modifications.length > 0
     );
 
@@ -36,7 +47,25 @@ export class ResponseInterceptor {
       this.storeRequestInfo(requestId, url, method, matchingRules);
     }
 
-    return { responseHeaders: modifiedHeaders };
+    const result = { responseHeaders: modifiedHeaders };
+    if (statusLine) {
+      result.statusLine = statusLine;
+    }
+    return result;
+  }
+
+  getStatusText(statusCode) {
+    const statusTexts = {
+      200: 'OK', 201: 'Created', 204: 'No Content',
+      301: 'Moved Permanently', 302: 'Found', 304: 'Not Modified',
+      400: 'Bad Request', 401: 'Unauthorized', 403: 'Forbidden',
+      404: 'Not Found', 405: 'Method Not Allowed', 408: 'Request Timeout',
+      409: 'Conflict', 410: 'Gone', 422: 'Unprocessable Entity',
+      429: 'Too Many Requests',
+      500: 'Internal Server Error', 502: 'Bad Gateway',
+      503: 'Service Unavailable', 504: 'Gateway Timeout'
+    };
+    return statusTexts[statusCode] || 'Unknown';
   }
 
   async handleBeforeRequest(details) {
@@ -219,8 +248,7 @@ export class ResponseInterceptor {
   }
 
   async getMatchingRules(url, method, contentType) {
-    // This would normally come from RuleManager
-    // For now, return empty array
-    return [];
+    if (!this.ruleManager) return [];
+    return this.ruleManager.getMatchingRules(url, method, contentType);
   }
 }

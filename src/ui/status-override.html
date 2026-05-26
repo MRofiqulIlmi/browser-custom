@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Status Code Override</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #f7fafc;
+      color: #2d3748;
+      padding: 16px;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    h2 {
+      font-size: 18px;
+      font-weight: 600;
+      color: #c53030;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .controls {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+      align-items: flex-end;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .form-group.grow { flex: 1; }
+
+    label {
+      font-size: 11px;
+      font-weight: 600;
+      color: #718096;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    select, input[type="text"] {
+      padding: 8px 10px;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      font-size: 13px;
+      background: white;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    select:focus, input[type="text"]:focus {
+      border-color: #667eea;
+      box-shadow: 0 0 0 3px rgba(102,126,234,0.1);
+    }
+
+    .btn {
+      padding: 8px 16px;
+      border: none;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+      white-space: nowrap;
+    }
+
+    .btn-primary {
+      background: #667eea;
+      color: white;
+    }
+    .btn-primary:hover { background: #5a67d8; }
+
+    .btn-danger {
+      background: #fc8181;
+      color: white;
+    }
+    .btn-danger:hover { background: #f56565; }
+
+    .btn-sm {
+      padding: 4px 10px;
+      font-size: 11px;
+      border-radius: 4px;
+    }
+
+    .btn-outline {
+      background: white;
+      color: #667eea;
+      border: 1px solid #667eea;
+    }
+    .btn-outline:hover {
+      background: #667eea;
+      color: white;
+    }
+
+    .btn-ghost {
+      background: transparent;
+      color: #718096;
+      border: 1px solid #e2e8f0;
+    }
+    .btn-ghost:hover { background: #edf2f7; }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 0;
+      margin-bottom: 12px;
+      border-bottom: 2px solid #e2e8f0;
+    }
+
+    .tab {
+      padding: 8px 16px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      border: none;
+      background: none;
+      color: #a0aec0;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -2px;
+      transition: all 0.2s;
+    }
+
+    .tab:hover { color: #4a5568; }
+    .tab.active {
+      color: #667eea;
+      border-bottom-color: #667eea;
+    }
+
+    .tab-content {
+      display: none;
+      flex: 1;
+      overflow-y: auto;
+    }
+
+    .tab-content.active {
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Request list */
+    .request-list {
+      flex: 1;
+      overflow-y: auto;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      background: white;
+    }
+
+    .request-item {
+      padding: 8px 12px;
+      border-bottom: 1px solid #f7fafc;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .request-item:hover {
+      background: #ebf8ff;
+    }
+
+    .request-item:last-child { border-bottom: none; }
+
+    .req-method {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 3px;
+      min-width: 40px;
+      text-align: center;
+    }
+
+    .req-method.GET { background: #c6f6d5; color: #276749; }
+    .req-method.POST { background: #bee3f8; color: #2a4365; }
+    .req-method.PUT { background: #fefcbf; color: #744210; }
+    .req-method.DELETE { background: #fed7d7; color: #9b2c2c; }
+
+    .req-url {
+      flex: 1;
+      font-size: 12px;
+      font-family: 'SF Mono', Monaco, monospace;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: #4a5568;
+    }
+
+    .req-status {
+      font-size: 11px;
+      font-weight: 600;
+      min-width: 30px;
+      text-align: right;
+    }
+
+    .req-status.ok { color: #38a169; }
+    .req-status.err { color: #e53e3e; }
+
+    /* Override list */
+    .override-item {
+      padding: 10px 12px;
+      border-bottom: 1px solid #f7fafc;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .override-item:last-child { border-bottom: none; }
+
+    .override-status-badge {
+      font-size: 13px;
+      font-weight: 700;
+      color: #e53e3e;
+      min-width: 30px;
+    }
+
+    .override-info {
+      flex: 1;
+      overflow: hidden;
+    }
+
+    .override-name {
+      font-size: 12px;
+      font-weight: 600;
+      color: #2d3748;
+      margin-bottom: 2px;
+    }
+
+    .override-url {
+      font-size: 11px;
+      font-family: 'SF Mono', Monaco, monospace;
+      color: #a0aec0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .override-actions {
+      display: flex;
+      gap: 4px;
+    }
+
+    .toggle-on { background: #48bb78; color: white; }
+    .toggle-on:hover { background: #38a169; }
+    .toggle-off { background: #e2e8f0; color: #718096; }
+    .toggle-off:hover { background: #cbd5e0; }
+
+    .empty-state {
+      padding: 32px;
+      text-align: center;
+      color: #a0aec0;
+      font-size: 13px;
+    }
+
+    .status-bar {
+      margin-top: 8px;
+      padding: 6px 12px;
+      background: #edf2f7;
+      border-radius: 6px;
+      font-size: 11px;
+      color: #718096;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .auto-refresh {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .auto-refresh input[type="checkbox"] {
+      margin: 0;
+    }
+  </style>
+</head>
+<body>
+  <h2>Status Code Override</h2>
+
+  <div class="controls">
+    <div class="form-group">
+      <label>Status Code</label>
+      <select id="statusCode">
+        <option value="409">409 Conflict</option>
+        <option value="400">400 Bad Request</option>
+        <option value="401">401 Unauthorized</option>
+        <option value="403">403 Forbidden</option>
+        <option value="404">404 Not Found</option>
+        <option value="422">422 Unprocessable</option>
+        <option value="429">429 Too Many Req</option>
+        <option value="500">500 Server Error</option>
+        <option value="502">502 Bad Gateway</option>
+        <option value="503">503 Unavailable</option>
+      </select>
+    </div>
+    <div class="form-group grow">
+      <label>Filter</label>
+      <input type="text" id="filterInput" placeholder="e.g. getKopra, transfer, payment..." />
+    </div>
+    <div class="form-group">
+      <label>&nbsp;</label>
+      <button class="btn btn-primary" onclick="loadRequests()">Refresh</button>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="requests" onclick="switchTab('requests')">Network Requests</button>
+    <button class="tab" data-tab="overrides" onclick="switchTab('overrides')">Active Overrides</button>
+  </div>
+
+  <div class="tab-content active" id="tab-requests">
+    <div class="request-list" id="requestList">
+      <div class="empty-state">Loading network requests...</div>
+    </div>
+  </div>
+
+  <div class="tab-content" id="tab-overrides">
+    <div class="request-list" id="overrideList">
+      <div class="empty-state">No active overrides</div>
+    </div>
+  </div>
+
+  <div class="status-bar">
+    <span id="statusText">Ready</span>
+    <div class="auto-refresh">
+      <input type="checkbox" id="autoRefresh" checked />
+      <label for="autoRefresh" style="font-size:11px;text-transform:none;font-weight:normal;color:#718096;">Auto-refresh</label>
+    </div>
+  </div>
+
+  <script>
+    const { ipcRenderer } = require('electron');
+
+    let allRequests = [];
+    let refreshTimer = null;
+
+    async function loadRequests() {
+      try {
+        const logs = await ipcRenderer.invoke('get-network-logs');
+        const filterText = document.getElementById('filterInput').value.toLowerCase();
+
+        const requestMap = new Map();
+        for (const log of logs) {
+          if (log.type !== 'request' && log.type !== 'response') continue;
+          const key = `${log.method || 'GET'}|${log.url}`;
+          if (!requestMap.has(key)) {
+            requestMap.set(key, {
+              url: log.url,
+              method: log.method || 'GET',
+              statusCode: log.statusCode,
+              timestamp: log.timestamp
+            });
+          } else if (log.statusCode) {
+            requestMap.get(key).statusCode = log.statusCode;
+          }
+        }
+
+        allRequests = Array.from(requestMap.values());
+
+        let filtered = allRequests;
+        if (filterText) {
+          filtered = filtered.filter(r => r.url.toLowerCase().includes(filterText));
+        }
+
+        renderRequests(filtered);
+        updateStatus(`${filtered.length} requests (${allRequests.length} total)`);
+      } catch (error) {
+        console.error('Failed to load requests:', error);
+        updateStatus('Error loading requests');
+      }
+    }
+
+    function renderRequests(requests) {
+      const listEl = document.getElementById('requestList');
+
+      if (requests.length === 0) {
+        listEl.innerHTML = '<div class="empty-state">No matching requests found.<br>Browse the site first, then click Refresh.</div>';
+        return;
+      }
+
+      listEl.innerHTML = requests.slice(-100).reverse().map(req => {
+        const shortUrl = shortenUrl(req.url);
+        const statusClass = req.statusCode >= 400 ? 'err' : 'ok';
+        const statusText = req.statusCode ? `<span class="req-status ${statusClass}">${req.statusCode}</span>` : '';
+        const escapedUrl = req.url.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+
+        return `<div class="request-item" onclick="addOverride('${escapedUrl}', '${req.method}')" title="Click to override: ${req.url}">
+          <span class="req-method ${req.method}">${req.method}</span>
+          <span class="req-url">${shortUrl}</span>
+          ${statusText}
+        </div>`;
+      }).join('');
+    }
+
+    async function addOverride(url, method) {
+      const statusCode = parseInt(document.getElementById('statusCode').value, 10);
+
+      // Strip query params and add wildcard for flexible matching
+      let ruleUrl = url;
+      try {
+        const u = new URL(url);
+        ruleUrl = u.origin + u.pathname + '*';
+      } catch {}
+
+      const shortName = shortenUrl(url);
+
+      const rule = {
+        name: `Status ${statusCode} - ${shortName.substring(0, 40)}`,
+        url: ruleUrl,
+        method: method || '*',
+        responseType: '*',
+        statusCode: statusCode,
+        modifications: [],
+        headers: {},
+        enabled: true
+      };
+
+      try {
+        await ipcRenderer.invoke('add-rule', rule);
+        updateStatus(`Added: ${method} ${shortName} => ${statusCode}`);
+        loadOverrides();
+        switchTab('overrides');
+      } catch (error) {
+        alert('Failed to add override: ' + error.message);
+      }
+    }
+
+    async function loadOverrides() {
+      try {
+        const rules = await ipcRenderer.invoke('get-rules');
+        const overrides = rules.filter(r => r.statusCode);
+        const listEl = document.getElementById('overrideList');
+
+        if (overrides.length === 0) {
+          listEl.innerHTML = '<div class="empty-state">No active status code overrides.<br>Click on a request in the Network tab to add one.</div>';
+          return;
+        }
+
+        listEl.innerHTML = overrides.map(r => {
+          const toggleClass = r.enabled ? 'toggle-on' : 'toggle-off';
+          const toggleLabel = r.enabled ? 'ON' : 'OFF';
+          return `<div class="override-item">
+            <span class="override-status-badge">${r.statusCode}</span>
+            <div class="override-info">
+              <div class="override-name">${r.name}</div>
+              <div class="override-url" title="${r.url}">${r.method} ${shortenUrl(r.url)}</div>
+            </div>
+            <div class="override-actions">
+              <button class="btn btn-sm ${toggleClass}" onclick="toggleOverride('${r.id}')">${toggleLabel}</button>
+              <button class="btn btn-sm btn-danger" onclick="deleteOverride('${r.id}')">Del</button>
+            </div>
+          </div>`;
+        }).join('');
+      } catch (error) {
+        console.error('Failed to load overrides:', error);
+      }
+    }
+
+    async function toggleOverride(id) {
+      try {
+        await ipcRenderer.invoke('toggle-rule', id);
+        loadOverrides();
+        updateStatus('Override toggled');
+      } catch (error) {
+        alert('Failed to toggle: ' + error.message);
+      }
+    }
+
+    async function deleteOverride(id) {
+      try {
+        await ipcRenderer.invoke('delete-rule', id);
+        loadOverrides();
+        updateStatus('Override deleted');
+      } catch (error) {
+        alert('Failed to delete: ' + error.message);
+      }
+    }
+
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tabName));
+      document.querySelectorAll('.tab-content').forEach(t => t.classList.toggle('active', t.id === `tab-${tabName}`));
+
+      if (tabName === 'overrides') loadOverrides();
+      if (tabName === 'requests') loadRequests();
+    }
+
+    function shortenUrl(url) {
+      try {
+        const u = new URL(url);
+        const path = u.pathname;
+        const query = u.search;
+        const full = path + (query ? '?' + query.substring(0, 20) : '');
+        return full.length > 70 ? '...' + full.slice(-67) : full;
+      } catch {
+        return url.length > 70 ? '...' + url.slice(-67) : url;
+      }
+    }
+
+    function updateStatus(text) {
+      document.getElementById('statusText').textContent = text;
+    }
+
+    // Filter listener
+    document.getElementById('filterInput').addEventListener('input', () => {
+      const filterText = document.getElementById('filterInput').value.toLowerCase();
+      const filtered = filterText
+        ? allRequests.filter(r => r.url.toLowerCase().includes(filterText))
+        : allRequests;
+      renderRequests(filtered);
+    });
+
+    // Auto-refresh
+    function startAutoRefresh() {
+      stopAutoRefresh();
+      refreshTimer = setInterval(() => {
+        if (document.getElementById('autoRefresh').checked) {
+          const activeTab = document.querySelector('.tab.active')?.dataset.tab;
+          if (activeTab === 'requests') loadRequests();
+          else loadOverrides();
+        }
+      }, 3000);
+    }
+
+    function stopAutoRefresh() {
+      if (refreshTimer) clearInterval(refreshTimer);
+    }
+
+    // Init
+    loadRequests();
+    loadOverrides();
+    startAutoRefresh();
+  </script>
+</body>
+</html>

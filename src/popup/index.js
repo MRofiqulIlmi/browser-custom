@@ -112,6 +112,7 @@ class PopupManager {
         <div class="rule-details">
           <span class="badge method">${rule.method || 'GET'}</span>
           <span class="badge type">${rule.responseType || 'json'}</span>
+          ${rule.statusCode ? `<span class="badge status-code">Status: ${rule.statusCode}</span>` : ''}
           <span class="badge modifications">${rule.modifications?.length || 0} modifications</span>
         </div>
       </div>
@@ -219,11 +220,13 @@ class PopupManager {
 
   collectFormData() {
     const modificationType = document.getElementById('ruleModification').value;
+    const statusCodeValue = document.getElementById('ruleStatusCode').value;
     const rule = {
       name: document.getElementById('ruleName').value,
       url: document.getElementById('ruleUrl').value,
       method: document.getElementById('ruleMethod').value,
       responseType: document.getElementById('ruleResponseType').value,
+      statusCode: statusCodeValue ? parseInt(statusCodeValue, 10) : null,
       modifications: [],
       headers: {}
     };
@@ -288,6 +291,7 @@ class PopupManager {
     document.getElementById('ruleUrl').value = rule.url;
     document.getElementById('ruleMethod').value = rule.method || 'GET';
     document.getElementById('ruleResponseType').value = rule.responseType || 'json';
+    document.getElementById('ruleStatusCode').value = rule.statusCode || '';
 
     // Handle modifications
     if (rule.modifications && rule.modifications.length > 0) {

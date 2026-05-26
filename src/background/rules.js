@@ -129,9 +129,9 @@ export class RuleManager {
   getMatchingRules(url, method, contentType) {
     return this.rules.filter(rule => {
       if (!rule.enabled) return false;
-      if (rule.method && rule.method !== method) return false;
-      if (rule.responseType && contentType && !contentType.includes(rule.responseType)) return false;
-      
+      if (rule.method && rule.method !== '*' && rule.method !== method) return false;
+      if (rule.responseType && rule.responseType !== '*' && contentType && !contentType.includes(rule.responseType)) return false;
+
       return this.matchesUrlPattern(rule.url, url);
     });
   }

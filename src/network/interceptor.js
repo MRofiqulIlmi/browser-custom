@@ -53,31 +53,50 @@ class NetworkInterceptor {
     // Get matching rules for this request
     const contentType = this.getHeaderValue(responseHeaders, 'content-type');
     const matchingRules = await this.ruleManager.getMatchingRules(url, method, contentType);
-    
+
     if (matchingRules.length === 0) {
-      return { responseHeaders };
+      return {};
     }
 
-    // Apply header modifications
-    let modifiedHeaders = [...responseHeaders];
-    
+    console.log(`[NetworkInterceptor] ${matchingRules.length} rules matched for ${method} ${url}`);
+
+    const result = {};
+
+    // Apply header modifications (keep Electron's object format)
+    let headersModified = false;
     for (const rule of matchingRules) {
-      if (rule.headers) {
-        modifiedHeaders = this.applyHeaderModifications(modifiedHeaders, rule.headers);
+      if (rule.headers && Object.keys(rule.headers).length > 0) {
+        headersModified = true;
+        if (!result.responseHeaders) {
+          // Clone the headers object
+          result.responseHeaders = Object.assign({}, responseHeaders);
+        }
+        for (const [name, value] of Object.entries(rule.headers)) {
+          result.responseHeaders[name] = [value];
+        }
+      }
+    }
+
+    // Check for status code override
+    let overrideStatusCode = null;
+    for (const rule of matchingRules) {
+      if (rule.statusCode) {
+        overrideStatusCode = rule.statusCode;
+        result.statusLine = `HTTP/1.1 ${overrideStatusCode} ${this.getStatusText(overrideStatusCode)}`;
+        console.log(`[NetworkInterceptor] Overriding status ${statusCode} → ${overrideStatusCode} for ${url}`);
+        break;
       }
     }
 
     // Check if we need to modify the response body
-    const needsBodyModification = matchingRules.some(rule => 
+    const needsBodyModification = matchingRules.some(rule =>
       rule.modifications && rule.modifications.length > 0
     );
 
     if (needsBodyModification) {
-      // Store the request for body modification
       this.activeRequests.set(requestId + '_body', {
         ...this.activeRequests.get(requestId),
-        matchingRules,
-        modifiedHeaders
+        matchingRules
       });
     }
 
@@ -87,13 +106,13 @@ class NetworkInterceptor {
       requestId,
       url,
       method,
-      statusCode,
+      statusCode: overrideStatusCode || statusCode,
       contentType,
       timestamp: Date.now(),
       modified: matchingRules.length > 0
     });
 
-    return { responseHeaders: modifiedHeaders };
+    return result;
   }
 
   async handleResponseCompleted(details) {
@@ -281,6 +300,20 @@ class NetworkInterceptor {
       console.error('Failed to get response body:', error);
       return null;
     }
+  }
+
+  getStatusText(statusCode) {
+    const statusTexts = {
+      200: 'OK', 201: 'Created', 204: 'No Content',
+      301: 'Moved Permanently', 302: 'Found', 304: 'Not Modified',
+      400: 'Bad Request', 401: 'Unauthorized', 403: 'Forbidden',
+      404: 'Not Found', 405: 'Method Not Allowed', 408: 'Request Timeout',
+      409: 'Conflict', 410: 'Gone', 422: 'Unprocessable Entity',
+      429: 'Too Many Requests',
+      500: 'Internal Server Error', 502: 'Bad Gateway',
+      503: 'Service Unavailable', 504: 'Gateway Timeout'
+    };
+    return statusTexts[statusCode] || 'Unknown';
   }
 
   getHeaderValue(headers, name) {

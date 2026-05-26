@@ -12,6 +12,7 @@ const store = new Store();
 let mainWindow;
 let rulesWindow;
 let monitorWindow;
+let statusOverrideWindow;
 let networkInterceptor;
 let ruleManager;
 
@@ -82,10 +83,9 @@ class BrowserCustomApp {
   }
 
   setupNetworkInterception() {
-    // Configure session for network interception
     const defaultSession = session.defaultSession;
-    
-    // Set up request interception
+
+    // Set up request interception for logging
     defaultSession.webRequest.onBeforeRequest(
       { urls: ['*://*/*'] },
       async (details, callback) => {
@@ -99,21 +99,44 @@ class BrowserCustomApp {
       }
     );
 
-    // Set up response header interception
+    // Header interception + status code override
     defaultSession.webRequest.onHeadersReceived(
       { urls: ['*://*/*'] },
       async (details, callback) => {
         try {
+          // First, check for status code override directly
+          const allRules = ruleManager.rules.filter(r => r.statusCode && r.enabled);
+          const rules = await ruleManager.getMatchingRules(details.url, details.method);
+          const statusRule = rules.find(r => r.statusCode);
+
+          // Debug: log when we have active status code rules
+          if (allRules.length > 0 && details.url.includes('/api/') || details.url.includes('/secure/')) {
+            console.log(`[BrowserCustom] CHECK: ${details.method} ${details.url}`);
+            console.log(`[BrowserCustom]   Active status rules: ${allRules.length}, Matched: ${rules.length}`);
+            allRules.forEach(r => console.log(`[BrowserCustom]   Rule: "${r.url}" method=${r.method} status=${r.statusCode}`));
+          }
+
+          if (statusRule) {
+            const statusText = networkInterceptor.getStatusText(statusRule.statusCode);
+            console.log(`[BrowserCustom] OVERRIDE: ${details.statusCode} → ${statusRule.statusCode} for ${details.url}`);
+            callback({
+              responseHeaders: details.responseHeaders,
+              statusLine: `HTTP/1.1 ${statusRule.statusCode} ${statusText}`
+            });
+            return;
+          }
+
+          // No status override — process normally through interceptor
           const modifiedResponse = await networkInterceptor.handleHeadersReceived(details);
           callback(modifiedResponse);
         } catch (error) {
           console.error('Header interception error:', error);
-          callback({ cancel: false });
+          callback({});
         }
       }
     );
 
-    // Set up response body interception for specific content types
+    // Response completion logging
     defaultSession.webRequest.onCompleted(
       { urls: ['*://*/*'] },
       async (details) => {
@@ -125,6 +148,7 @@ class BrowserCustomApp {
       }
     );
   }
+
 
   createMainWindow() {
     // Create browser window
@@ -149,7 +173,7 @@ class BrowserCustomApp {
     // Show window when ready
     mainWindow.once('ready-to-show', () => {
       mainWindow.show();
-      
+
       // Open DevTools in development
       if (process.env.NODE_ENV === 'development') {
         mainWindow.webContents.openDevTools();
@@ -235,6 +259,34 @@ class BrowserCustomApp {
     });
   }
 
+  createStatusOverrideWindow() {
+    if (statusOverrideWindow) {
+      statusOverrideWindow.focus();
+      return;
+    }
+
+    statusOverrideWindow = new BrowserWindow({
+      width: 650,
+      height: 550,
+      minWidth: 500,
+      minHeight: 400,
+      webPreferences: {
+        nodeIntegration: true,
+        contextIsolation: false
+      },
+      parent: mainWindow,
+      modal: false,
+      title: 'Status Code Override - BrowserCustom',
+      alwaysOnTop: true
+    });
+
+    statusOverrideWindow.loadFile('src/ui/status-override.html');
+
+    statusOverrideWindow.on('closed', () => {
+      statusOverrideWindow = null;
+    });
+  }
+
   setupIpcHandlers() {
     // Rule management IPC handlers
     ipcMain.handle('get-rules', async () => {
@@ -291,6 +343,10 @@ class BrowserCustomApp {
 
     ipcMain.handle('show-monitor-window', () => {
       this.createMonitorWindow();
+    });
+
+    ipcMain.handle('show-status-override-window', () => {
+      this.createStatusOverrideWindow();
     });
 
     ipcMain.handle('get-app-info', () => {
@@ -404,6 +460,13 @@ class BrowserCustomApp {
             accelerator: 'CmdOrCtrl+M',
             click: () => {
               this.createMonitorWindow();
+            }
+          },
+          {
+            label: 'Status Code Override',
+            accelerator: 'CmdOrCtrl+Shift+S',
+            click: () => {
+              this.createStatusOverrideWindow();
             }
           },
           { type: 'separator' },
